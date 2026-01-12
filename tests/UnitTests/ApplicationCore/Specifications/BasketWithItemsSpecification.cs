@@ -1,84 +1,75 @@
-﻿using Ardalis.Specification.EntityFrameworkCore;
+﻿using System.Collections.Generic;
+using System.Linq;
 using Microsoft.eShopWeb.ApplicationCore.Entities.BasketAggregate;
 using Microsoft.eShopWeb.ApplicationCore.Specifications;
-using Moq;
-using System.Collections.Generic;
-using System.Linq;
+using NSubstitute;
 using Xunit;
 
-namespace Microsoft.eShopWeb.UnitTests.ApplicationCore.Specifications
+namespace Microsoft.eShopWeb.UnitTests.ApplicationCore.Specifications;
+
+public class BasketWithItems
 {
-    public class BasketWithItems
+    private readonly int _testBasketId = 123;
+    private readonly string _buyerId = "Test buyerId";
+
+    [Fact]
+    public void MatchesBasketWithGivenBasketId()
     {
-        private readonly int _testBasketId = 123;
-        private readonly string _buyerId = "Test buyerId";
+        var spec = new BasketWithItemsSpecification(_testBasketId);
 
-        // tests with specifications can use an evaluator or just WhereExpressions.FirstOrDefault if only one
-        private readonly SpecificationEvaluator<Basket> _evaluator = new SpecificationEvaluator<Basket>();
+        var result = spec.Evaluate(GetTestBasketCollection()).FirstOrDefault();
 
-        [Fact]
-        public void MatchesBasketWithGivenBasketId()
-        {
-            var spec = new BasketWithItemsSpecification(_testBasketId);
+        Assert.NotNull(result);
+        Assert.Equal(_testBasketId, result.Id);
+    }
 
-            var result = _evaluator.GetQuery(GetTestBasketCollection().AsQueryable(), spec)
-                                    .FirstOrDefault();
+    [Fact]
+    public void MatchesNoBasketsIfBasketIdNotPresent()
+    {
+        int badBasketId = -1;
+        var spec = new BasketWithItemsSpecification(badBasketId);
 
-            Assert.NotNull(result);
-            Assert.Equal(_testBasketId, result.Id);
-        }
+        var result = spec.Evaluate(GetTestBasketCollection()).Any();
 
-        [Fact]
-        public void MatchesNoBasketsIfBasketIdNotPresent()
-        {
-            int badBasketId = -1;
-            var spec = new BasketWithItemsSpecification(badBasketId);
+        Assert.False(result);
+    }
 
-            var result = _evaluator.GetQuery(GetTestBasketCollection().AsQueryable(), spec)
-                        .Any();
+    [Fact]
+    public void MatchesBasketWithGivenBuyerId()
+    {
+        var spec = new BasketWithItemsSpecification(_buyerId);
 
-            Assert.False(result);
-        }
+        var result = spec.Evaluate(GetTestBasketCollection()).FirstOrDefault();
 
-        [Fact]
-        public void MatchesBasketWithGivenBuyerId()
-        {
-            var spec = new BasketWithItemsSpecification(_buyerId);
+        Assert.NotNull(result);
+        Assert.Equal(_buyerId, result.BuyerId);
+    }
 
-            var result = _evaluator.GetQuery(GetTestBasketCollection().AsQueryable(), spec)
-                        .FirstOrDefault();
+    [Fact]
+    public void MatchesNoBasketsIfBuyerIdNotPresent()
+    {
+        string badBuyerId = "badBuyerId";
+        var spec = new BasketWithItemsSpecification(badBuyerId);
 
-            Assert.NotNull(result);
-            Assert.Equal(_buyerId, result.BuyerId);
-        }
+        var result = spec.Evaluate(GetTestBasketCollection()).Any();
 
-        [Fact]
-        public void MatchesNoBasketsIfBuyerIdNotPresent()
-        {
-            string badBuyerId = "badBuyerId";
-            var spec = new BasketWithItemsSpecification(badBuyerId);
+        Assert.False(result);
+    }
 
-            var result = _evaluator.GetQuery(GetTestBasketCollection().AsQueryable(), spec)
-                                      .Any();
+    public List<Basket> GetTestBasketCollection()
+    {
+        var basket1Mock = Substitute.For<Basket>(_buyerId);
+        basket1Mock.Id.Returns(1);
+        var basket2Mock = Substitute.For<Basket>(_buyerId);
+        basket2Mock.Id.Returns(2);
+        var basket3Mock = Substitute.For<Basket>(_buyerId);
+        basket3Mock.Id.Returns(_testBasketId);
 
-            Assert.False(result);
-        }
-
-        public List<Basket> GetTestBasketCollection()
-        {
-            var basket1Mock = new Mock<Basket>(_buyerId);
-            basket1Mock.SetupGet(s => s.Id).Returns(1);
-            var basket2Mock = new Mock<Basket>(_buyerId);
-            basket2Mock.SetupGet(s => s.Id).Returns(2);
-            var basket3Mock = new Mock<Basket>(_buyerId);
-            basket3Mock.SetupGet(s => s.Id).Returns(_testBasketId);
-
-            return new List<Basket>()
+        return new List<Basket>()
             {
-                basket1Mock.Object,
-                basket2Mock.Object,
-                basket3Mock.Object
+                basket1Mock,
+                basket2Mock,
+                basket3Mock
             };
-        }
     }
 }

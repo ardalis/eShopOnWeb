@@ -1,49 +1,46 @@
-﻿using Microsoft.eShopWeb.ApplicationCore.Entities.BasketAggregate;
+﻿using System.Threading.Tasks;
+using Microsoft.eShopWeb.ApplicationCore.Entities.BasketAggregate;
+using Microsoft.eShopWeb.ApplicationCore.Entities.OrderAggregate;
 using Microsoft.eShopWeb.ApplicationCore.Interfaces;
 using Microsoft.eShopWeb.ApplicationCore.Services;
 using Microsoft.eShopWeb.ApplicationCore.Specifications;
-using Moq;
-using System.Threading.Tasks;
+using NSubstitute;
 using Xunit;
 
-namespace Microsoft.eShopWeb.UnitTests.ApplicationCore.Services.BasketServiceTests
+namespace Microsoft.eShopWeb.UnitTests.ApplicationCore.Services.BasketServiceTests;
+
+public class AddItemToBasket
 {
-    public class AddItemToBasket
+    private readonly string _buyerId = "Test buyerId";
+    private readonly IRepository<Basket> _mockBasketRepo = Substitute.For<IRepository<Basket>>();
+    private readonly IAppLogger<BasketService> _mockLogger = Substitute.For<IAppLogger<BasketService>>();
+
+    [Fact]
+    public async Task InvokesBasketRepositoryGetBySpecAsyncOnce()
     {
-        private readonly string _buyerId = "Test buyerId";
-        private readonly Mock<IAsyncRepository<Basket>> _mockBasketRepo;
+        var basket = new Basket(_buyerId);
+        basket.AddItem(1, 1.5m);
 
-        public AddItemToBasket()
-        {
-            _mockBasketRepo = new Mock<IAsyncRepository<Basket>>();
-        }
+        _mockBasketRepo.FirstOrDefaultAsync(Arg.Any<BasketWithItemsSpecification>(), default).Returns(basket);
 
-        [Fact]
-        public async Task InvokesBasketRepositoryGetByIdAsyncOnce()
-        {
-            var basket = new Basket(_buyerId);
-            basket.AddItem(1, It.IsAny<decimal>(), It.IsAny<int>());
-            _mockBasketRepo.Setup(x => x.FirstOrDefaultAsync(It.IsAny<BasketWithItemsSpecification>(), default)).ReturnsAsync(basket);
+        var basketService = new BasketService(_mockBasketRepo, _mockLogger);
 
-            var basketService = new BasketService(_mockBasketRepo.Object, null);
+        await basketService.AddItemToBasket(basket.BuyerId, 1, 1.50m);
 
-            await basketService.AddItemToBasket(basket.Id, 1, 1.50m);
+        await _mockBasketRepo.Received().FirstOrDefaultAsync(Arg.Any<BasketWithItemsSpecification>(), default);
+    }
 
-            _mockBasketRepo.Verify(x => x.FirstOrDefaultAsync(It.IsAny<BasketWithItemsSpecification>(),default), Times.Once);
-        }
+    [Fact]
+    public async Task InvokesBasketRepositoryUpdateAsyncOnce()
+    {
+        var basket = new Basket(_buyerId);
+        basket.AddItem(1, 1.1m, 1);
+        _mockBasketRepo.FirstOrDefaultAsync(Arg.Any<BasketWithItemsSpecification>(), default).Returns(basket);
 
-        [Fact]
-        public async Task InvokesBasketRepositoryUpdateAsyncOnce()
-        {
-            var basket = new Basket(_buyerId);
-            basket.AddItem(1, It.IsAny<decimal>(), It.IsAny<int>());
-            _mockBasketRepo.Setup(x => x.FirstOrDefaultAsync(It.IsAny<BasketWithItemsSpecification>(),default)).ReturnsAsync(basket);
+        var basketService = new BasketService(_mockBasketRepo, _mockLogger);
 
-            var basketService = new BasketService(_mockBasketRepo.Object, null);
+        await basketService.AddItemToBasket(basket.BuyerId, 1, 1.50m);
 
-            await basketService.AddItemToBasket(basket.Id, 1, 1.50m);
-
-            _mockBasketRepo.Verify(x => x.UpdateAsync(basket,default), Times.Once);
-        }
+        await _mockBasketRepo.Received().UpdateAsync(basket, default);
     }
 }

@@ -1,39 +1,37 @@
-﻿using Ardalis.Specification;
+﻿using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Ardalis.Specification;
 using Microsoft.eShopWeb.ApplicationCore.Entities.OrderAggregate;
 using Microsoft.eShopWeb.ApplicationCore.Interfaces;
 using Microsoft.eShopWeb.Web.Features.MyOrders;
-using Moq;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
+using NSubstitute;
 using Xunit;
 
-namespace Microsoft.eShopWeb.UnitTests.MediatorHandlers.OrdersTests
+namespace Microsoft.eShopWeb.UnitTests.MediatorHandlers.OrdersTests;
+
+public class GetMyOrders
 {
-    public class GetMyOrders
+    private readonly IReadRepository<Order> _mockOrderRepository = Substitute.For<IReadRepository<Order>>();
+
+    public GetMyOrders()
     {
-        private readonly Mock<IOrderRepository> _mockOrderRepository;
+        var item = new OrderItem(new CatalogItemOrdered(1, "ProductName", "URI"), 10.00m, 10);
+        var address = new Address("", "", "", "", "");
+        Order order = new Order("buyerId", address, new List<OrderItem> { item });
+              
+        _mockOrderRepository.ListAsync(Arg.Any<ISpecification<Order>>(), default).Returns(new List<Order> { order });
+    }
 
-        public GetMyOrders()
-        {
-            var item = new OrderItem(new CatalogItemOrdered(1, "ProductName", "URI"), 10.00m, 10);
-            var address = new Address(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>());
-            Order order = new Order("buyerId", address, new List<OrderItem> { item });
+    [Fact]
+    public async Task NotReturnNullIfOrdersArePresIent()
+    {
+        var request = new eShopWeb.Web.Features.MyOrders.GetMyOrders("SomeUserName");
 
-            _mockOrderRepository = new Mock<IOrderRepository>();
-            _mockOrderRepository.Setup(x => x.ListAsync(It.IsAny<ISpecification<Order>>(),default)).ReturnsAsync(new List<Order> { order });
-        }
+        var handler = new GetMyOrdersHandler(_mockOrderRepository);
 
-        [Fact]
-        public async Task NotReturnNullIfOrdersArePresent()
-        {
-            var request = new eShopWeb.Web.Features.MyOrders.GetMyOrders("SomeUserName");
+        var result = await handler.Handle(request, CancellationToken.None);
 
-            var handler = new GetMyOrdersHandler(_mockOrderRepository.Object);
-
-            var result = await handler.Handle(request, CancellationToken.None);
-
-            Assert.NotNull(result);
-        }
+        Assert.NotNull(result);
     }
 }

@@ -1,47 +1,45 @@
 ﻿using MediatR;
+using Microsoft.eShopWeb.ApplicationCore.Entities.OrderAggregate;
 using Microsoft.eShopWeb.ApplicationCore.Interfaces;
 using Microsoft.eShopWeb.ApplicationCore.Specifications;
 using Microsoft.eShopWeb.Web.ViewModels;
-using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 
-namespace Microsoft.eShopWeb.Web.Features.OrderDetails
+namespace Microsoft.eShopWeb.Web.Features.OrderDetails;
+
+public class GetOrderDetailsHandler : IRequestHandler<GetOrderDetails, OrderDetailViewModel?>
 {
-    public class GetOrderDetailsHandler : IRequestHandler<GetOrderDetails, OrderViewModel>
+    private readonly IReadRepository<Order> _orderRepository;
+
+    public GetOrderDetailsHandler(IReadRepository<Order> orderRepository)
     {
-        private readonly IOrderRepository _orderRepository;
+        _orderRepository = orderRepository;
+    }
 
-        public GetOrderDetailsHandler(IOrderRepository orderRepository)
+    public async Task<OrderDetailViewModel?> Handle(GetOrderDetails request,
+        CancellationToken cancellationToken)
+    {
+        var spec = new OrderWithItemsByIdSpec(request.OrderId);
+        var order = await _orderRepository.FirstOrDefaultAsync(spec, cancellationToken);
+
+        if (order == null)
         {
-            _orderRepository = orderRepository;
+            return null;
         }
 
-        public async Task<OrderViewModel> Handle(GetOrderDetails request, CancellationToken cancellationToken)
+        return new OrderDetailViewModel
         {
-            var customerOrders = await _orderRepository.ListAsync(new CustomerOrdersWithItemsSpecification(request.UserName), cancellationToken);
-            var order = customerOrders.FirstOrDefault(o => o.Id == request.OrderId);
-
-            if (order == null)
+            OrderDate = order.OrderDate,
+            OrderItems = order.OrderItems.Select(oi => new OrderItemViewModel
             {
-                return null;
-            }
-
-            return new OrderViewModel
-            {
-                OrderDate = order.OrderDate,
-                OrderItems = order.OrderItems.Select(oi => new OrderItemViewModel
-                {
-                    PictureUrl = oi.ItemOrdered.PictureUri,
-                    ProductId = oi.ItemOrdered.CatalogItemId,
-                    ProductName = oi.ItemOrdered.ProductName,
-                    UnitPrice = oi.UnitPrice,
-                    Units = oi.Units
-                }).ToList(),
-                OrderNumber = order.Id,
-                ShippingAddress = order.ShipToAddress,
-                Total = order.Total()
-            };
-        }
+                PictureUrl = oi.ItemOrdered.PictureUri,
+                ProductId = oi.ItemOrdered.CatalogItemId,
+                ProductName = oi.ItemOrdered.ProductName,
+                UnitPrice = oi.UnitPrice,
+                Units = oi.Units
+            }).ToList(),
+            OrderNumber = order.Id,
+            ShippingAddress = order.ShipToAddress,
+            Total = order.Total()
+        };
     }
 }
